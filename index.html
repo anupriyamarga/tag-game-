@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Tag Arena</title>
+
+<style>
+    :root {
+        --bg: #080b18;
+        --panel: rgba(18, 24, 48, 0.88);
+        --accent: #39e7ff;
+        --danger: #ff4d6d;
+        --success: #56f39a;
+        --text: #f4f7ff;
+        --muted: #9ca8c7;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+            radial-gradient(circle at top, #17245a 0%, #080b18 45%, #03040a 100%);
+        color: var(--text);
+        font-family: Arial, Helvetica, sans-serif;
+        overflow: hidden;
+    }
+
+    #gameShell {
+        width: min(96vw, 1000px);
+        position: relative;
+        padding: 14px;
+        border: 1px solid rgba(57, 231, 255, 0.3);
+        border-radius: 22px;
+        background: var(--panel);
+        box-shadow:
+            0 0 40px rgba(57, 231, 255, 0.12),
+            inset 0 0 30px rgba(255, 255, 255, 0.03);
+    }
+
+    #topBar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+
+    .brand {
+        font-size: 1.2rem;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: var(--accent);
+        text-shadow: 0 0 12px rgba(57, 231, 255, 0.7);
+    }
+
+    .stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .stat {
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--muted);
+        font-size: 0.85rem;
+    }
+
+    .stat b {
+        color: var(--text);
+    }
+
+    #canvasWrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 16px;
+        background: #050711;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    #overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(3, 5, 15, 0.72);
+        backdrop-filter: blur(5px);
+    }
+
+    .modal {
+        width: min(92%, 480px);
+        text-align: center;
+        padding: 30px;
+        border-radius: 22px;
+        background: rgba(14, 20, 45, 0.95);
+        border: 1px solid rgba(57, 231, 255, 0.28);
+        box-shadow: 0 0 45px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal h1 {
+        font-size: clamp(2rem, 6vw, 4rem);
+        margin-bottom: 12px;
+        color: var(--accent);
+        letter-spacing: 4px;
+    }
+
+    .modal p {
+        color: var(--muted);
+        line-height: 1.6;
+        margin-bottom: 12px;
+    }
+
+    .controls {
+        margin: 18px 0;
+        padding: 14px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.05);
+        font-size: 0.92rem;
+    }
+
+    button {
+        border: none;
+        padding: 13px 22px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #39e7ff, #527dff);
+        color: #07111b;
+        font-size: 1rem;
+        font-weight: 900;
+        cursor: pointer;
+        transition: transform 0.15s, filter 0.15s;
+    }
+
+    button:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.1);
+    }
+
+    button:active {
+        transform: translateY(0);
+    }
+
+    .secondary {
+        margin-top: 10px;
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--text);
+    }
+
+    #bottomBar {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 0.85rem;
+    }
+
+    #status {
+        color: var(--success);
+        font-weight: bold;
+    }
+
+    @media (max-width: 600px) {
+        body {
+            overflow: auto;
+            padding: 8px;
+        }
+
+        #gameShell {
+            width: 100%;
+            padding: 8px;
+        }
+
+        .brand {
+            font-size: 1rem;
+        }
+
+        #bottomBar {
+            flex-direction: column;
+        }
+    }
+</style>
+
+</head>
+
+<body>
+
+<div id="gameShell">
+
+```
+<div id="topBar">
+    <div class="brand">⚡ NEON TAG ARENA</div>
+
+    <div class="stats">
+        <div class="stat">Score: <b id="score">0</b></div>
+        <div class="stat">Time: <b id="time">30</b></div>
+        <div class="stat">Round: <b id="round">1</b></div>
+        <div class="stat">Best: <b id="best">0</b></div>
+    </div>
+</div>
+
+<div id="canvasWrap">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <div id="overlay">
+        <div class="modal" id="modal">
+            <h1>TAG!</h1>
+            <p>Escape the hunter and survive as long as possible.</p>
+
+            <div class="controls">
+                🎮 <b>Move:</b> WASD or Arrow Keys<br>
+                ⏸️ <b>Pause:</b> P or ESC<br>
+                🎯 Avoid the red tagger and collect energy orbs!
+            </div>
+
+            <button id="startBtn">START GAME</button>
+            <br>
+            <button class="secondary" id="soundBtn">🔊 SOUND: ON</button>
+        </div>
+    </div>
+</div>
+
+<div id="bottomBar">
+    <div id="status">Ready to run!</div>
+    <div>Tip: Obstacles can help you escape the hunter.</div>
+</div>
+```
+
+</div>
+
+<script>
+"use strict";
+
+/* =========================
+   CANVAS SETUP
+========================= */
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const scoreEl = document.getElementById("score");
+const timeEl = document.getElementById("time");
+const roundEl = document.getElementById("round");
+const bestEl = document.getElementById("best");
+const overlay = document.getElementById("overlay");
+const modal = document.getElementById("modal");
+const startBtn = document.getElementById("startBtn");
+const soundBtn = document.getElementById("soundBtn");
+const statusEl = document.getElementById("status");
+
+
+/* =========================
+   GAME STATE
+========================= */
+
+let gameState = "menu";
+let soundEnabled = true;
+
+let score = 0;
+let bestScore = Number(localStorage.getItem("neonTagBest") || 0);
+let round = 1;
+let timeLeft = 30;
+
+let lastTime = 0;
+let elapsed = 0;
+let orbSpawnTimer = 0;
+let particles = [];
+let orbs = [];
+let keys = {};
+
+bestEl.textContent = bestScore;
+
+
+/* =========================
+   AUDIO ENGINE
+   Generated entirely in browser
+========================= */
+
+let audioCtx = null;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+    }
+}
+
+function beep(freq, duration, type = "sine", volume = 0.08, slide = 0) {
+    if (!soundEnabled) return;
+
+    initAudio();
+
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+    if (slide !== 0) {
+        oscillator.frequency.linearRampToValueAtTime(
+            Math.max(50, freq + slide),
+            audioCtx.currentTime + duration
+        );
+    }
+
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioCtx.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + duration);
+}
+
+function playCollectSound() {
+    beep(620, 0.08, "square", 0.05, 180);
+}
+
+function playTagSound() {
+    beep(130, 0.35, "sawtooth", 0.12, -60);
+}
+
+function playStartSound() {
+    beep(350, 0.08, "square", 0.06, 200);
+    setTimeout(() => beep(600, 0.12, "square", 0.06, 250), 90);
+}
+
+function playRoundSound() {
+    beep(450, 0.1, "triangle", 0.07, 150);
+    setTimeout(() => beep(650, 0.15, "triangle", 0.07, 200), 110);
+}
+
+
+/* =========================
+   GAME OBJECTS
+========================= */
+
+const player = {
+    x: 120,
+    y: H / 2,
+    radius: 18,
+    speed: 270,
+    color: "#39e7ff",
+    vx: 0,
+    vy: 0
+};
+
+const hunter = {
+    x: W - 120,
+    y: H / 2,
+    radius: 22,
+    speed: 115,
+    color: "#ff4d6d"
+};
+
+const obstacles = [
+    { x: 250, y: 80,  w: 70, h: 190 },
+    { x: 570, y: 280, w: 90, h: 180 },
+    { x: 400, y: 210, w: 150, h: 50 },
+    { x: 760, y: 70,  w: 60, h: 160 }
+];
+
+
+/* =========================
+   INPUT
+========================= */
+
+window.addEventListener("keydown", (e) => {
+    keys[e.key.toLowerCase()] = true;
+
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
+        .includes(e.key.toLowerCase())) {
+        e.preventDefault();
+    }
+
+    if ((e.key.toLowerCase() === "p" || e.key === "Escape") &&
+        gameState === "playing") {
+        pauseGame();
+    }
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+
+/* =========================
+   COLLISION FUNCTIONS
+========================= */
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function circleRectCollision(circle, rect) {
+    const closestX = clamp(circle.x, rect.x, rect.x + rect.w);
+    const closestY = clamp(circle.y, rect.y, rect.y + rect.h);
+
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+
+    return dx * dx + dy * dy < circle.radius * circle.radius;
+}
+
+function resolveCircleObstacle(entity) {
+    for (const o of obstacles) {
+        if (circleRectCollision(entity, o)) {
+
+            const centerX = clamp(entity.x, o.x, o.x + o.w);
+            const centerY = clamp(entity.y, o.y, o.y + o.h);
+
+            const dx = entity.x - centerX;
+            const dy = entity.y - centerY;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 0) entity.x = o.x + o.w + entity.radius;
+                else entity.x = o.x - entity.radius;
+            } else {
+                if (dy > 0) entity.y = o.y + o.h + entity.radius;
+                else entity.y = o.y - entity.radius;
+            }
+        }
+    }
+}
+
+function distance(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+
+/* =========================
+   GAME CONTROL
+========================= */
+
+function resetPositions() {
+    player.x = 110;
+    player.y = H / 2;
+
+    hunter.x = W - 110;
+    hunter.y = H / 2;
+}
+
+function startGame() {
+    initAudio();
+
+    score = 0;
+    round = 1;
+    timeLeft = 30;
+    elapsed = 0;
+    particles = [];
+    orbs = [];
+
+    resetPositions();
+    updateUI();
+
+    gameState = "playing";
+    overlay.style.display = "none";
+
+    playStartSound();
+    statusEl.textContent = "RUN!";
+}
+
+function pauseGame() {
+    if (gameState !== "playing") return;
+
+    gameState = "paused";
+
+    showOverlay(
+        "PAUSED",
+        "The hunter is taking a snack break. Probably you.",
+        "RESUME",
+        () => {
+            gameState = "playing";
+            overlay.style.display = "none";
+            lastTime = performance.now();
+        }
+    );
+
+    statusEl.textContent = "Paused";
+}
+
+function gameOver(reason) {
+    gameState = "gameover";
+    playTagSound();
+
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("neonTagBest", bestScore);
+        bestEl.textContent = bestScore;
+    }
+
+    showOverlay(
+        "TAGGED!",
+        `${reason}<br><br>Final Score: <b>${score}</b><br>Round Reached: <b>${round}</b>`,
+        "PLAY AGAIN",
+        startGame
+    );
+
+    statusEl.textContent = "The hunter got you 😭";
+}
+
+function showOverlay(title, text, buttonText, callback) {
+    overlay.style.display = "flex";
+
+    modal.innerHTML = `
+        <h1>${title}</h1>
+        <p>${text}</p>
+        <button id="mainAction">${buttonText}</button>
+        <br>
+        <button class="secondary" id="soundBtn2">
+            ${soundEnabled ? "🔊 SOUND: ON" : "🔇 SOUND: OFF"}
+        </button>
+    `;
+
+    document.getElementById("mainAction").onclick = callback;
+
+    document.getElementById("soundBtn2").onclick = () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById("soundBtn2").textContent =
+            soundEnabled ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
+    };
+}
+
+
+/* =========================
+   ORBS AND PARTICLES
+========================= */
+
+function spawnOrb() {
+    for (let tries = 0; tries < 50; tries++) {
+
+        const orb = {
+            x: 50 + Math.random() * (W - 100),
+            y: 50 + Math.random() * (H - 100),
+            radius: 10,
+            pulse: Math.random() * Math.PI * 2
+        };
+
+        let valid = true;
+
+        for (const o of obstacles) {
+            if (circleRectCollision(orb, o)) {
+                valid = false;
+                break;
+            }
+        }
+
+        if (
+            valid &&
+            distance(orb, player) > 100 &&
+            distance(orb, hunter) > 80
+        ) {
+            orbs.push(orb);
+            return;
+        }
+    }
+}
+
+function createParticles(x, y, color, amount = 14) {
+    for (let i = 0; i < amount; i++) {
+        particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 260,
+            vy: (Math.random() - 0.5) * 260,
+            life: 0.5 + Math.random() * 0.5,
+            maxLife: 1,
+            color,
+            size: 2 + Math.random() * 4
+        });
+    }
+}
+
+
+/* =========================
+   UPDATE LOGIC
+========================= */
+
+function updatePlayer(dt) {
+    let dx = 0;
+    let dy = 0;
+
+    if (keys["w"] || keys["arrowup"]) dy -= 1;
+    if (keys["s"] || keys["arrowdown"]) dy += 1;
+    if (keys["a"] || keys["arrowleft"]) dx -= 1;
+    if (keys["d"] || keys["arrowright"]) dx += 1;
+
+    const length = Math.hypot(dx, dy);
+
+    if (length > 0) {
+        dx /= length;
+        dy /= length;
+
+        player.x += dx * player.speed * dt;
+        player.y += dy * player.speed * dt;
+    }
+
+    player.x = clamp(player.x, player.radius, W - player.radius);
+    player.y = clamp(player.y, player.radius, H - player.radius);
+
+    resolveCircleObstacle(player);
+}
+
+function updateHunter(dt) {
+    const dx = player.x - hunter.x;
+    const dy = player.y - hunter.y;
+    const length = Math.hypot(dx, dy) || 1;
+
+    const speed = hunter.speed + round * 10;
+
+    hunter.x += (dx / length) * speed * dt;
+    hunter.y += (dy / length) * speed * dt;
+
+    hunter.x = clamp(hunter.x, hunter.radius, W - hunter.radius);
+    hunter.y = clamp(hunter.y, hunter.radius, H - hunter.radius);
+
+    resolveCircleObstacle(hunter);
+}
+
+function updateOrbs(dt) {
+    orbSpawnTimer += dt;
+
+    if (orbSpawnTimer > 2.5 && orbs.length < 3) {
+        spawnOrb();
+        orbSpawnTimer = 0;
+    }
+
+    for (let i = orbs.length - 1; i >= 0; i--) {
+        const orb = orbs[i];
+        orb.pulse += dt * 5;
+
+        if (distance(player, orb) < player.radius + orb.radius) {
+            score += 10;
+            timeLeft = Math.min(60, timeLeft + 1.5);
+
+            createParticles(orb.x, orb.y, "#56f39a");
+            orbs.splice(i, 1);
+
+            playCollectSound();
+            updateUI();
+        }
+    }
+}
+
+function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        p.vx *= 0.97;
+        p.vy *= 0.97;
+        p.life -= dt;
+
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+}
+
+function updateGame(dt) {
+    elapsed += dt;
+    timeLeft -= dt;
+
+    updatePlayer(dt);
+    updateHunter(dt);
+    updateOrbs(dt);
+    updateParticles(dt);
+
+    // Survival points
+    score += dt * 2;
+
+    // Increase round every 20 seconds
+    const newRound = Math.floor(elapsed / 20) + 1;
+
+    if (newRound > round) {
+        round = newRound;
+        timeLeft += 5;
+        playRoundSound();
+        statusEl.textContent = `ROUND ${round}! Hunter speed increased!`;
+    }
+
+    // Hunter collision
+    if (distance(player, hunter) < player.radius + hunter.radius) {
+        createParticles(player.x, player.y, "#ff4d6d", 30);
+        gameOver("You were tagged by the hunter!");
+    }
+
+    // Timer
+    if (timeLeft <= 0) {
+        score += round * 50;
+        round++;
+        timeLeft = 30;
+        playRoundSound();
+        statusEl.textContent = `ROUND ${round}! Good luck 😈`;
+    }
+
+    updateUI();
+}
+
+function updateUI() {
+    scoreEl.textContent = Math.floor(score);
+    timeEl.textContent = Math.max(0, Math.ceil(timeLeft));
+    roundEl.textContent = round;
+}
+
+
+/* =========================
+   DRAWING
+========================= */
+
+function drawBackground() {
+    ctx.fillStyle = "#050711";
+    ctx.fillRect(0, 0, W, H);
+
+    // Grid
+    ctx.strokeStyle = "rgba(57, 231, 255, 0.06)";
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x < W; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+    }
+
+    for (let y = 0; y < H; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+    }
+}
+
+function drawObstacles() {
+    for (const o of obstacles) {
+        ctx.fillStyle = "#1c2548";
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+
+        ctx.strokeStyle = "rgba(57, 231, 255, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+    }
+}
+
+function drawOrbs() {
+    for (const orb of orbs) {
+        const glow = 10 + Math.sin(orb.pulse) * 4;
+
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.radius + glow, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(86, 243, 154, 0.08)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#56f39a";
+        ctx.fill();
+    }
+}
+
+function drawCharacter(entity, color, label) {
+    // Glow
+    ctx.beginPath();
+    ctx.arc(entity.x, entity.y, entity.radius + 12, 0, Math.PI * 2);
+    ctx.fillStyle =
+        color === "#ff4d6d"
+            ? "rgba(255, 77, 109, 0.12)"
+            : "rgba(57, 231, 255, 0.12)";
+    ctx.fill();
+
+    // Body
+    ctx.beginPath();
+    ctx.arc(entity.x, entity.y, entity.radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // Inner
+    ctx.beginPath();
+    ctx.arc(entity.x, entity.y, entity.radius * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = "#08101e";
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(label, entity.x, entity.y - entity.radius - 10);
+}
+
+function drawParticles() {
+    for (const p of particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+}
+
+function drawDangerIndicator() {
+    const d = distance(player, hunter);
+
+    if (d < 220) {
+        const intensity = 1 - d / 220;
+
+        ctx.strokeStyle = `rgba(255, 77, 109, ${0.2 + intensity * 0.5})`;
+        ctx.lineWidth = 8 + intensity * 10;
+
+        ctx.strokeRect(
+            ctx.lineWidth / 2,
+            ctx.lineWidth / 2,
+            W - ctx.lineWidth,
+            H - ctx.lineWidth
+        );
+    }
+}
+
+function render() {
+    drawBackground();
+    drawObstacles();
+    drawOrbs();
+    drawDangerIndicator();
+
+    drawCharacter(player, player.color, "YOU");
+    drawCharacter(hunter, hunter.color, "TAGGER");
+
+    drawParticles();
+}
+
+
+/* =========================
+   MAIN LOOP
+========================= */
+
+function gameLoop(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
+    lastTime = timestamp;
+
+    if (gameState === "playing") {
+        updateGame(dt);
+    }
+
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+
+/* =========================
+   BUTTONS
+========================= */
+
+startBtn.addEventListener("click", startGame);
+
+soundBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+
+    soundBtn.textContent =
+        soundEnabled ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
+
+    if (soundEnabled) {
+        initAudio();
+        beep(500, 0.08, "sine", 0.05, 100);
+    }
+});
+
+
+/* =========================
+   START
+========================= */
+
+lastTime = performance.now();
+requestAnimationFrame(gameLoop);
+
+</script>
+
+</body>
+</html>
